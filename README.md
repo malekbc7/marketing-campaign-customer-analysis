@@ -1,22 +1,22 @@
+# Marketing Campaign Customer Analysis
 
 Exploratory analysis and hypothesis testing on two years of retail customer data.
-Four hypotheses tested, three rejected, and one finding that changes how the
-company should target its offers.
+Four hypotheses were tested, three were not supported, and one finding changes
+how the company should target its offers.
 
-## The business problem
+## Business problem
 
-The company sells six product categories — wine, meat, gold, fish, sweets and
-fruit — through three channels: physical stores, its website and a catalogue. It
-has run five campaigns plus a final one.
+The company sells wine, meat, gold, fish, sweets and fruit through stores, its
+website and a catalogue. It has run five campaigns plus a final one.
 
-Leadership does not know who buys, which channel they use, or who accepts an
-offer. Before spending another budget on campaigns, they need to know which
-customers actually drive revenue and which assumptions about them are wrong.
+Leadership does not know which customers buy, which channel they use, or who
+accepts an offer. Before funding another campaign, they need to know which
+customers drive revenue and which assumptions about them hold up.
 
-## The data
+## Data
 
-2,240 customers, 28 variables, one row per customer, covering the four Ps of the
-marketing mix:
+2,240 customers, 28 variables, one row per customer. The fields cover the four Ps
+of the marketing mix:
 
 | Group | Variables |
 |---|---|
@@ -28,104 +28,109 @@ marketing mix:
 The data is a snapshot. There is no transaction history and no event timestamps,
 so every method works inside a one-row-per-customer grain.
 
-## Data quality problems found
+## Data quality problems
 
-This is where most of the work was.
+Income arrived as text, in a money format like `$84,835.00`. Customer dates
+arrived as text too, like `6/16/14`. Neither raised an error on import, which is
+why they were easy to miss.
 
-- **Income imported as text** in a money format (`$84,835.00`) and
-  **Dt_Customer as text** (`6/16/14`). Neither raised an error on import.
-- **24 missing incomes** — the only missing values in the file.
-- **`2n Cycle`** in Education, a typo for 2nd Cycle, the old European Master level.
-- **`Alone`, `YOLO`, `Absurd`** in Marital_Status — 7 rows that are not real
-  categories.
-- **Birth years 1893, 1899, 1900** — customers over 110 years old.
-- **Income of 666,666** — a repeated-digit placeholder, not a salary.
+Other problems found:
+
+- 24 missing incomes, the only missing values in the file
+- `2n Cycle` in Education, a typo for 2nd Cycle, the old European Master level
+- `Alone`, `YOLO` and `Absurd` in Marital_Status, 7 rows that are not real categories
+- Birth years 1893, 1899 and 1900, which give customer ages over 110
+- One income of 666,666, a repeated-digit placeholder rather than a salary
 
 ## Approach
 
-Six blocks, in the order the data forces:
+1. Setup: libraries, display settings, chart defaults
+2. Cleaning: type conversion, category repair, grouped median imputation
+3. Feature engineering: children, age, spend, purchase counts, channel shares
+4. Distributions and outliers: skew, IQR screening, selective treatment
+5. Encoding: ordinal for Education, one-hot for Marital_Status and Country
+6. Hypotheses and business questions: rank correlation and group comparison
 
-1. **Setup** — libraries, display settings, chart defaults
-2. **Cleaning** — type conversion, category repair, grouped median imputation
-3. **Feature engineering** — children, age, spend, purchase counts, channel shares
-4. **Distributions and outliers** — skew, IQR screening, selective treatment
-5. **Encoding** — ordinal for Education, one-hot for Marital_Status and Country
-6. **Hypotheses and business questions** — rank correlation and group comparison
+## Two key decisions
 
-## The two decisions that matter
+**Categories were repaired before the incomes were filled.** The 24 missing
+incomes use the median of each Education and Marital_Status group. If `2n Cycle`
+were still a separate category at that point, it would get its own median and then
+be merged into Master, so the filled values would change depending on the order.
+Repairing first is the right order.
 
-**Category repair runs before imputation, not after.** The 24 missing incomes are
-filled with the median of each Education × Marital_Status group. If `2n Cycle`
-still existed as its own category at that point, it would get its own median and
-then be merged into Master — so the filled values would depend on the order of
-operations. Repairing first is the correct sequence.
+**Outliers were described, but only two things were actually changed.** The IQR
+rule flags 8 incomes and 3 spending values:
 
-**Outliers are described, not deleted.** The IQR rule flags 8 incomes and 3
-spending values, but only two things are actually treated:
-
-| Value | Action | Why |
+| Value | Action | Reason |
 |---|---|---|
-| Birth years 1893, 1899, 1900 | Dropped | Cannot belong to a living customer |
-| Income of 666,666 | Kept, flagged | Removing it deletes the highest-income customer |
-| 50 customers spending over 2,000 | Kept | Real customers — the best ones |
+| Birth years 1893, 1899, 1900 | Removed | They give impossible ages |
+| Income of 666,666 | Kept and flagged | It is a complete customer record |
+| 50 customers spending over 2,000 | Kept | Unusual spending is possible |
 
-Removing statistically unusual customers would delete the highest-value segment
-from a spending analysis. That is the most common mistake in this kind of project.
+Deleting unusual customers removes the people who generate the revenue. That is
+the most common mistake in this kind of analysis.
 
 ## Key findings
 
-**Three of four hypotheses were rejected, and each rejection carries evidence.**
+**Three of the four hypotheses were not supported, and each has a reason.**
 
 | Hypothesis | Result | Evidence |
 |---|---|---|
-| Older customers prefer stores | Not supported | Age vs store share −0.11; store share moves only 0.54 → 0.48 across five age bands. The real age pattern is the catalogue, +0.14 |
-| Children drive online shopping | Partly supported | Children vs web visits +0.43, but vs web purchases −0.19 and store purchases −0.34 |
-| Stores cannibalised by other channels | Not supported | All channel pairs positive: store–catalogue +0.71, store–web +0.67 |
-| US outperforms the rest of the world | Not supported | 3.0% mean gap on 109 customers |
+| Older customers prefer stores | Not supported | Age and store share: −0.11. Store share moves only 0.54 to 0.48 across five age bands. The age pattern is in the catalogue, +0.14 |
+| Children drive online shopping | Partly supported | Children and web visits: +0.43, but children and web purchases: −0.19, and store purchases: −0.34 |
+| Stores lose customers to other channels | Not supported | Every channel pair is positive: store to catalogue +0.71, store to web +0.67 |
+| The US outperforms the rest of the world | Not supported | Mean spending is 3.0% higher on 109 customers |
 
-**Revenue is concentrated.** Wine (50.2%) and meat (27.6%) are 77.8% of all
-revenue. The four smaller categories are held back by customers who have never
-tried them — 417 never bought sweets, 399 never bought fruit, 384 never bought
-fish — against only 13 who never bought wine. Untried, not unwanted.
+**Wine and meat are most of the revenue.** Wine is 50.2% and meat 27.6%, together
+77.8% of the total. The smaller categories are limited by customers who have never
+tried them: 417 never bought sweets, 399 never bought fruit, 384 never bought
+fish, against only 13 who never bought wine.
 
-**Families are the most interesting segment.** Children and spending correlate at
-**−0.483**, the strongest relationship in the data. Median spend falls from 1,189
-with no children to 305, 93 and 88. Those same households make the most web
-visits of any group, 6.05 a month against 3.49.
+**Households with children behave differently from every other group.** Children
+and total spending correlate at −0.483, the strongest relationship in the data.
+Median spend falls from 1,189 with no children, to 305 with one, 93 with two and
+88 with three. Those same households make the most web visits of any group, 6.05
+a month against 3.49.
 
-They research the most and buy the least. A convenience message would miss the
-point — they look budget-constrained, with discounts correlating 0.44 with
-children.
+They browse the most and buy the least. A convenience offer does not fit. They
+look short of money, and discounts correlate 0.44 with children.
 
-**Campaign engagement is thin.** Only 27.1% of customers accepted any campaign.
-Campaign 2 converted at 1.34% against 6–7.5% for the others.
+**Few customers accepted campaigns.** Only 27.1% accepted any campaign. Campaign 2
+converted at 1.34%, against 6% to 7.5% for the others.
 
 ## Recommendations
 
-1. **Target the untried categories at existing wine and meat buyers.** Nearly 400
-   customers have never bought fruit, sweets or fish. They already trust the
-   company, so a trial or bundle offer is the cheapest revenue available.
-2. **Stop treating channels as competing.** Customers use all three. The lever is
-   making it easy to move between them, not defending stores.
-3. **Segment families by conversion, not convenience.** They generate the most
-   web traffic and the least revenue. A price-led offer fits better.
-4. **Protect the childless high spenders.** They carry the revenue, and their
-   profile is consistent enough to identify.
-5. **Investigate campaign 2.** At 1.34% acceptance it is an outlier, and the
-   answer lies in the offer or the timing, not the audience.
+1. Offer fruit, sweets and fish to customers who already buy wine and meat. Nearly
+   400 have never tried them, and these customers already buy from the company.
+2. Stop treating the channels as competitors. Customers use all three. The aim is
+   to make it easy to move between them.
+3. Send price-led offers to households with children, not convenience messages.
+   They generate the most web traffic and the least revenue.
+4. Keep the high-spending customers without children. They carry the revenue and
+   their profile is consistent.
+5. Look at campaign 2. At 1.34% acceptance it is far below the others, and the
+   reason is likely the offer or the timing rather than the audience.
 
 ## Repository contents
 
-- `marketing_campaign_analysis.ipynb` — full analysis, 27 cells with findings
-- `marketing_campaign_clean.csv` — cleaned dataset, 2,233 × 42
-- `marketing_data.csv` — original raw extract
+- `marketing_campaign_analysis.ipynb`: full analysis, 27 cells with findings
+- `marketing_campaign_clean.csv`: cleaned dataset, 2,233 rows and 42 columns
+- `marketing_data.csv`: original dataset, if redistribution is permitted
 
 ## Tools
 
-Python — pandas, numpy, matplotlib, seaborn. Runs in Google Colab with no additional installation. Spearman correlation is implemented directly on ranks, so scipy is not required.
+Python, pandas, numpy, matplotlib, seaborn. Runs in Google Colab with no extra
+installation. Spearman correlation is written directly on the ranks, so scipy is
+not needed.
 
 ## Limitations
 
-The extract has no transaction history or event timestamps, so retention curves and cohort analysis are not possible at this grain.
+The dataset has no transaction dates. Retention, customer lifetime value and
+cohort analysis cannot be calculated at this grain.
 
-Incomes repeat in round values and Recency is spread evenly across all 100 days, which real purchase data does not do. The patterns here describe this dataset. Before acting on them, the source of the extract should be confirmed.
+Income values repeat in round numbers and Recency is spread evenly across 100
+days. Real purchase data does not look like that, so the extract may be synthetic
+or heavily prepared. The results describe this dataset.
+
+The analysis shows associations, not causes. It is not an A/B test.
